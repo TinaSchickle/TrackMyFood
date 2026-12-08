@@ -25,6 +25,14 @@ function dayNumber(iso) {
   return Math.round(Date.UTC(y, m - 1, d) / 86400000)
 }
 
+export function addDays(iso, n) {
+  return new Date((dayNumber(iso) + n) * 86400000).toISOString().slice(0, 10)
+}
+
+export function daysBetween(fromIso, toIso) {
+  return dayNumber(toIso) - dayNumber(fromIso)
+}
+
 // Zyklustag (1 = Tag des Periodenstarts) für ein Datum, oder null wenn kein Start davor liegt.
 export function cycleDay(isoDate, cycleStarts) {
   let best = null

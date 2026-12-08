@@ -2,18 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   addCycle, deleteCycle, deleteEntry, loadCycles, loadEntries, saveEntries, supabase, updateEntry,
 } from './db.js'
+import Activity from './Activity.jsx'
+import History from './History.jsx'
+import { KIND_LABEL, entryText } from './activities.js'
+import { Topbar, useBerlinNow } from './shared.jsx'
 import { DEFAULT_PRESETS, PEOPLE, appendPreset, berlinNow, cycleDay, formatDay } from './utils.js'
-
-const KIND_LABEL = { essen: 'Essen', beobachtung: 'Beobachtung' }
-
-function useBerlinNow() {
-  const [now, setNow] = useState(berlinNow())
-  useEffect(() => {
-    const t = setInterval(() => setNow(berlinNow()), 20000)
-    return () => clearInterval(t)
-  }, [])
-  return now
-}
 
 function loadPresets() {
   try {
@@ -23,8 +16,20 @@ function loadPresets() {
   return DEFAULT_PRESETS
 }
 
+function loadLastPerson() {
+  try {
+    if (PEOPLE[localStorage.getItem('tmf-person')]) return localStorage.getItem('tmf-person')
+  } catch { /* ignorieren */ }
+  return 'tina'
+}
+
 export default function App() {
-  const [person, setPerson] = useState(null)
+  const [screen, setScreen] = useState(null) // null | 'diary' | 'activity' | 'history'
+  const [person, setPersonState] = useState(loadLastPerson)
+  const setPerson = (p) => {
+    setPersonState(p)
+    try { localStorage.setItem('tmf-person', p) } catch { /* ignorieren */ }
+  }
   const [toast, setToast] = useState(null)
 
   const showToast = useCallback((msg, error = false) => {
@@ -49,10 +54,18 @@ export default function App() {
 
   return (
     <>
-      {person ? (
-        <PersonView key={person} person={person} setPerson={setPerson} showToast={showToast} />
-      ) : (
-        <Start onPick={setPerson} />
+      {screen === null && (
+        <Start onPerson={(p) => { setPerson(p); setScreen('diary') }} onScreen={setScreen} />
+      )}
+      {screen && (
+        <div className={`shell ${person}`}>
+          <Topbar person={person} onSwitch={setPerson} onHome={() => setScreen(null)} />
+          <main className="content">
+            {screen === 'diary' && <PersonView key={person} person={person} showToast={showToast} />}
+            {screen === 'activity' && <Activity key={person} person={person} showToast={showToast} />}
+            {screen === 'history' && <History key={person} person={person} showToast={showToast} />}
+          </main>
+        </div>
       )}
       {toast && (
         <div className={`toast ${toast.error ? 'toast-error' : ''}`} role="status" key={toast.id}>
@@ -63,18 +76,20 @@ export default function App() {
   )
 }
 
-function Start({ onPick }) {
+function Start({ onPerson, onScreen }) {
   return (
     <main className="start">
       <img className="logo" src="./icons/logo.png" alt="TrackMyFood – Track Food & Health" />
       <p className="muted">Wer bist du – oder für wen trägst du ein?</p>
-      <button className="big-btn tina" onClick={() => onPick('tina')}>Tina</button>
-      <button className="big-btn pascal" onClick={() => onPick('pascal')}>Pascal</button>
+      <button className="big-btn tina" onClick={() => onPerson('tina')}>Tina</button>
+      <button className="big-btn pascal" onClick={() => onPerson('pascal')}>Pascal</button>
+      <button className="big-btn activity" onClick={() => onScreen('activity')}>Aktivität</button>
+      <button className="big-btn history" onClick={() => onScreen('history')}>Verlauf</button>
     </main>
   )
 }
 
-function PersonView({ person, setPerson, showToast }) {
+function PersonView({ person, showToast }) {
   const [view, setView] = useState('input')
   const [cycles, setCycles] = useState([])
   const [listVersion, setListVersion] = useState(0)
@@ -92,51 +107,32 @@ function PersonView({ person, setPerson, showToast }) {
   }
 
   return (
-    <div className={`shell ${person}`}>
-      <header className="topbar">
-        <button className="icon-btn" onClick={() => setPerson(null)} aria-label="Zum Start">⌂</button>
-        <div className="switch" role="tablist">
-          {Object.values(PEOPLE).map((p) => (
-            <button
-              key={p.id}
-              role="tab"
-              aria-selected={p.id === person}
-              className={`switch-btn ${p.id} ${p.id === person ? 'active' : ''}`}
-              onClick={() => p.id !== person && setPerson(p.id)}
-            >
-              {p.name}
-            </button>
-          ))}
-        </div>
-      </header>
+    <>
+      <h2 className="who">Eintrag für {info.name}</h2>
 
-      <main className="content">
-        <h2 className="who">Eintrag für {info.name}</h2>
-
-        {view === 'input' ? (
-          <>
-            {person === 'tina' && (
-              <CycleBox cycles={cycles} refresh={refreshCycles} showToast={showToast} />
-            )}
-            <EntryForm kind="essen" person={person} onSaved={onSaved} showToast={showToast} />
-            <EntryForm kind="beobachtung" person={person} onSaved={onSaved} showToast={showToast} />
-            <button className="link-btn" onClick={() => setView('list')}>
-              Meine Einträge ansehen →
-            </button>
-          </>
-        ) : (
-          <>
-            <button className="link-btn" onClick={() => setView('input')}>← Zurück zur Eingabe</button>
-            <EntryList
-              person={person}
-              cycles={cycles}
-              version={listVersion}
-              showToast={showToast}
-            />
-          </>
-        )}
-      </main>
-    </div>
+      {view === 'input' ? (
+        <>
+          {person === 'tina' && (
+            <CycleBox cycles={cycles} refresh={refreshCycles} showToast={showToast} />
+          )}
+          <EntryForm kind="essen" person={person} onSaved={onSaved} showToast={showToast} />
+          <EntryForm kind="beobachtung" person={person} onSaved={onSaved} showToast={showToast} />
+          <button className="link-btn" onClick={() => setView('list')}>
+            Meine Einträge ansehen →
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="link-btn" onClick={() => setView('input')}>← Zurück zur Eingabe</button>
+          <EntryList
+            person={person}
+            cycles={cycles}
+            version={listVersion}
+            showToast={showToast}
+          />
+        </>
+      )}
+    </>
   )
 }
 
@@ -306,7 +302,9 @@ function EntryList({ person, cycles, version, showToast }) {
 
   if (!entries) return <p className="muted">Lädt …</p>
 
-  const shown = entries.filter((e) => filter === 'alle' || e.kind === filter)
+  const shown = entries.filter((e) =>
+    filter === 'alle' || (filter === 'aktivitaet' ? Boolean(e.choices) : e.kind === filter)
+  )
   const days = []
   for (const e of shown) {
     const last = days[days.length - 1]
@@ -328,7 +326,7 @@ function EntryList({ person, cycles, version, showToast }) {
   return (
     <>
       <div className="filters">
-        {[['alle', 'Alle'], ['essen', 'Essen'], ['beobachtung', 'Beobachtung']].map(([k, label]) => (
+        {[['alle', 'Alle'], ['essen', 'Essen'], ['beobachtung', 'Beobachtung'], ['aktivitaet', 'Aktivität']].map(([k, label]) => (
           <button key={k} className={`filter ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
             {label}
           </button>
@@ -355,7 +353,7 @@ function EntryList({ person, cycles, version, showToast }) {
                     <button className="text-btn" onClick={() => setEditing(e.id)}>Bearbeiten</button>
                     <button className="text-btn danger" onClick={() => remove(e)}>Löschen</button>
                   </div>
-                  <p className="item-text">{e.text}</p>
+                  <p className="item-text">{entryText(e)}</p>
                 </article>
               )
             )}
@@ -378,10 +376,10 @@ function EditRow({ entry, onSave, onCancel }) {
         <label className="field grow"><span>Uhrzeit</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
       </div>
-      <label className="field"><span>Text</span>
+      <label className="field"><span>{entry.choices ? `Notiz zu ${entry.choices.join(', ')}` : 'Text'}</span>
         <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
       <div className="row">
-        <button className="btn" disabled={!text.trim() || !date || !time}
+        <button className="btn" disabled={(!entry.choices && !text.trim()) || !date || !time}
           onClick={() => onSave({ text: text.trim(), entry_date: date, entry_time: time })}>
           Speichern
         </button>

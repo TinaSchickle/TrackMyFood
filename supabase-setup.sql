@@ -22,6 +22,13 @@ create table if not exists public.tmf_cycles (
   created_at timestamptz not null default now()
 );
 
+-- Aktivitäten (Stuhlgang, Blähungen, Pinkeln, Tagesbeobachtung)
+alter table public.tmf_entries add column if not exists choices text[];
+alter table public.tmf_entries drop constraint if exists tmf_entries_kind_check;
+alter table public.tmf_entries add constraint tmf_entries_kind_check
+  check (kind in ('essen', 'beobachtung', 'stuhlgang', 'blaehung', 'pinkeln',
+                  'muedigkeit', 'konzentration', 'haut'));
+
 alter table public.tmf_entries enable row level security;
 alter table public.tmf_cycles enable row level security;
 

@@ -26,6 +26,20 @@ export async function loadEntries(person) {
   )
 }
 
+export async function loadHistory(person, kinds, fromDate) {
+  return check(
+    await supabase
+      .from('tmf_entries')
+      .select('*')
+      .eq('person', person)
+      .in('kind', kinds)
+      .gte('entry_date', fromDate)
+      .order('entry_date')
+      .order('entry_time')
+      .limit(1000)
+  )
+}
+
 export async function updateEntry(id, fields) {
   check(await supabase.from('tmf_entries').update(fields).eq('id', id))
 }
