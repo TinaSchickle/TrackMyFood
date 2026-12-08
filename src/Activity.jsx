@@ -45,12 +45,10 @@ export default function Activity({ person, showToast }) {
 }
 
 function ActivityForm({ tile, person, onSaved, showToast }) {
-  const other = PEOPLE[PEOPLE[person].other]
   const now = useBerlinNow()
   const [date, setDate] = useState(null) // null = automatisch "heute"
   const [time, setTime] = useState(null) // null = automatisch "jetzt"
   const [form, setForm] = useState({}) // { [kind]: { choices, text } }
-  const [link, setLink] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const filled = buildRows(tile.kinds, form)
@@ -61,16 +59,12 @@ function ActivityForm({ tile, person, onSaved, showToast }) {
     if (!filled || busy) return
     setBusy(true)
     const cur = berlinNow()
-    const rows = filled.flatMap((entry) => {
-      const row = {
-        ...entry,
-        person,
-        entry_date: date ?? cur.date,
-        entry_time: time ?? cur.time,
-        link_id: link ? crypto.randomUUID() : null,
-      }
-      return link ? [row, { ...row, person: other.id }] : [row]
-    })
+    const rows = filled.map((entry) => ({
+      ...entry,
+      person,
+      entry_date: date ?? cur.date,
+      entry_time: time ?? cur.time,
+    }))
     try {
       await saveEntries(rows)
       onSaved()
@@ -125,11 +119,6 @@ function ActivityForm({ tile, person, onSaved, showToast }) {
           </div>
         )
       })}
-
-      <label className="check">
-        <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-        auch bei {other.name} eintragen
-      </label>
 
       <button className="btn" type="submit" disabled={!filled || busy}>
         {busy ? 'Speichert …' : 'Speichern'}
