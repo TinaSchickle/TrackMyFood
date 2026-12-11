@@ -60,11 +60,20 @@ export default function App() {
   return (
     <>
       {screen === null && (
-        <Start onPerson={(p) => { setPerson(p); setScreen('diary') }} onScreen={setScreen} />
+        <Start
+          onPerson={(p) => { setPerson(p); setScreen('diary') }}
+          onScreen={(s) => { if (s === 'activity') setPerson('tina'); setScreen(s) }}
+        />
       )}
       {screen && (
         <div className={`shell ${person}`}>
-          <Topbar person={person} onSwitch={setPerson} onHome={() => setScreen(null)} />
+          <Topbar
+            person={person}
+            // Aktivität ist vorerst nur für Tina
+            people={screen === 'activity' ? [PEOPLE.tina] : undefined}
+            onSwitch={setPerson}
+            onHome={() => setScreen(null)}
+          />
           <main className="content">
             {screen === 'diary' && <PersonView key={person} person={person} showToast={showToast} />}
             {screen === 'activity' && (

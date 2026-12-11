@@ -10,12 +10,12 @@ export function useBerlinNow() {
   return now
 }
 
-export function Topbar({ person, onSwitch, onHome }) {
+export function Topbar({ person, people = Object.values(PEOPLE), onSwitch, onHome }) {
   return (
     <header className="topbar">
       <button className="icon-btn" onClick={onHome} aria-label="Zum Start">⌂</button>
       <div className="switch" role="tablist">
-        {Object.values(PEOPLE).map((p) => (
+        {people.map((p) => (
           <button
             key={p.id}
             role="tab"
