@@ -3,7 +3,21 @@
 export const OTHER = 'Sonstiges'
 
 export const ACTIVITIES = {
-  essen: { label: 'Essen', icon: '🍽️' },
+  essen: { label: 'Essen', icon: '🍽️', prompt: 'Was hast du gegessen?' },
+  // Freitext; gespeichert als 'beobachtung', wie die früheren Beobachtungen.
+  beobachtung: { label: 'Sonstige Beobachtungen', icon: '📝', prompt: 'Was hast du beobachtet?' },
+  verschleimt: {
+    label: 'Verschleimt',
+    icon: '🤧',
+    multi: true,
+    options: ['Faden im Hals', 'Leicht verschleimt', 'Stark verschleimt', 'Nase lief beim Essen'],
+    chart: [
+      ['Stark verschleimt', 'Stark'],
+      ['Leicht verschleimt', 'Leicht'],
+      ['Faden im Hals'],
+      ['Nase lief beim Essen', 'Nase b. Essen'],
+    ],
+  },
   stuhlgang: {
     label: 'Stuhlgang',
     icon: '💩',
@@ -54,10 +68,12 @@ export const TILES = [
   { id: 'stuhlgang', label: 'Stuhlgang', icon: '💩', kinds: ['stuhlgang'] },
   { id: 'blaehung', label: 'Blähungen', icon: '💨', kinds: ['blaehung'] },
   { id: 'pinkeln', label: 'Pinkeln', icon: '🚽', kinds: ['pinkeln'] },
+  { id: 'verschleimt', label: 'Verschleimt', icon: '🤧', kinds: ['verschleimt'] },
   { id: 'tag', label: 'Tagesbeobachtung', icon: '📋', kinds: ['muedigkeit', 'konzentration', 'haut'] },
+  { id: 'beobachtung', label: 'Sonstige Beobachtungen', icon: '📝', kinds: ['beobachtung'] },
 ]
 
-export const HISTORY_KINDS = ['stuhlgang', 'blaehung', 'pinkeln', 'muedigkeit', 'konzentration', 'haut']
+export const HISTORY_KINDS = ['stuhlgang', 'blaehung', 'pinkeln', 'verschleimt', 'muedigkeit', 'konzentration', 'haut']
 
 // Eine Zeile pro ausgefüllter Art. `form` = { [kind]: { choices, text } }.
 // Gibt null zurück, solange noch nichts oder bei "Sonstiges" kein Text ausgefüllt ist.
@@ -79,7 +95,6 @@ export function buildRows(kinds, form) {
 }
 
 export const KIND_LABEL = {
-  beobachtung: 'Beobachtung',
   ...Object.fromEntries(Object.entries(ACTIVITIES).map(([k, a]) => [k, a.label])),
 }
 

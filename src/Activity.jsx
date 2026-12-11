@@ -103,7 +103,7 @@ function ActivityForm({ tile, person, onSaved, showToast }) {
             {activity.multi && <p className="muted hint">Mehrfachauswahl möglich</p>}
             {(!activity.options || choices.includes(OTHER)) && (
               <label className="field">
-                <span>{activity.options ? 'Sonstiges' : 'Was hast du gegessen?'}</span>
+                <span>{activity.options ? 'Sonstiges' : activity.prompt}</span>
                 <textarea rows={3} value={text} onChange={(e) => update(kind, { text: e.target.value })} />
               </label>
             )}
