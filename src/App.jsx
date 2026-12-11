@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  addCycle, deleteCycle, loadCycles, saveEntries, supabase,
+  loadCycles, saveEntries, supabase,
 } from './db.js'
 import Activity from './Activity.jsx'
+import CycleBox from './CycleBox.jsx'
 import History from './History.jsx'
 import Overview, { EntryList } from './Overview.jsx'
 import { KIND_LABEL } from './activities.js'
 import { Topbar, useBerlinNow } from './shared.jsx'
-import { DEFAULT_PRESETS, PEOPLE, appendPreset, berlinNow, cycleDay, formatDay } from './utils.js'
+import { DEFAULT_PRESETS, PEOPLE, appendPreset, berlinNow } from './utils.js'
 
 function loadPresets() {
   try {
@@ -17,23 +18,14 @@ function loadPresets() {
   return DEFAULT_PRESETS
 }
 
-function loadLastPerson() {
-  try {
-    if (PEOPLE[localStorage.getItem('tmf-person')]) return localStorage.getItem('tmf-person')
-  } catch { /* ignorieren */ }
-  return 'tina'
-}
-
 // Die Tagebuch-Ansichten "Tina" und "Pascal" sind vorerst deaktiviert.
 const SHOW_DIARY = false
+// Pascal ist vorerst ausgeblendet; seine Einträge bleiben in der Datenbank.
+const ACTIVE_PEOPLE = [PEOPLE.tina]
 
 export default function App() {
   const [screen, setScreen] = useState(null) // null | 'diary' | 'activity' | 'history' | 'overview'
-  const [person, setPersonState] = useState(loadLastPerson)
-  const setPerson = (p) => {
-    setPersonState(p)
-    try { localStorage.setItem('tmf-person', p) } catch { /* ignorieren */ }
-  }
+  const [person, setPerson] = useState('tina')
   const [toast, setToast] = useState(null)
   const [saved, setSaved] = useState(false)
 
@@ -62,15 +54,14 @@ export default function App() {
       {screen === null && (
         <Start
           onPerson={(p) => { setPerson(p); setScreen('diary') }}
-          onScreen={(s) => { if (s === 'activity') setPerson('tina'); setScreen(s) }}
+          onScreen={setScreen}
         />
       )}
       {screen && (
         <div className={`shell ${person}`}>
           <Topbar
             person={person}
-            // Aktivität ist vorerst nur für Tina
-            people={screen === 'activity' ? [PEOPLE.tina] : undefined}
+            people={ACTIVE_PEOPLE}
             onSwitch={setPerson}
             onHome={() => setScreen(null)}
           />
@@ -167,61 +158,6 @@ function PersonView({ person, showToast }) {
         </>
       )}
     </>
-  )
-}
-
-function CycleBox({ cycles, refresh, showToast }) {
-  const now = useBerlinNow()
-  const [open, setOpen] = useState(false)
-  const [date, setDate] = useState(now.date)
-  const [busy, setBusy] = useState(false)
-  const starts = cycles.map((c) => c.start_date)
-  const day = cycleDay(now.date, starts)
-  const latest = cycles[0]
-
-  const save = async () => {
-    if (busy || !date) return
-    setBusy(true)
-    try {
-      await addCycle(date)
-      await refresh()
-      setOpen(false)
-      showToast('Neuer Zyklus gespeichert')
-    } catch (e) {
-      showToast(`Speichern fehlgeschlagen: ${e.message}`, true)
-    } finally { setBusy(false) }
-  }
-
-  const undo = async () => {
-    if (!latest || !window.confirm('Letzten Zyklusstart wirklich löschen?')) return
-    try { await deleteCycle(latest.id); await refresh(); showToast('Zyklusstart gelöscht') }
-    catch (e) { showToast(`Löschen fehlgeschlagen: ${e.message}`, true) }
-  }
-
-  return (
-    <section className="card cycle-card">
-      <div className="cycle-info">
-        {day ? <strong>Zyklustag {day}</strong> : <strong>Noch kein Zyklus erfasst</strong>}
-        {latest && <span className="muted"> · Start {formatDay(latest.start_date)}</span>}
-      </div>
-      {!open ? (
-        <div className="row">
-          <button className="btn secondary" onClick={() => { setDate(now.date); setOpen(true) }}>
-            Neuer Zyklus hat begonnen
-          </button>
-          {latest && <button className="text-btn" onClick={undo}>Rückgängig</button>}
-        </div>
-      ) : (
-        <div className="row">
-          <label className="field grow">
-            <span>Beginn</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <button className="btn" disabled={busy} onClick={save}>Speichern</button>
-          <button className="text-btn" onClick={() => setOpen(false)}>Abbrechen</button>
-        </div>
-      )}
-    </section>
   )
 }
 

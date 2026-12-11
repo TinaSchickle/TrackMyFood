@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ACTIVITIES, OTHER, TILES, buildRows, toggleChoice } from './activities.js'
-import { saveEntries } from './db.js'
+import CycleBox from './CycleBox.jsx'
+import { loadCycles, saveEntries } from './db.js'
 import { useBerlinNow } from './shared.jsx'
 import { PEOPLE, berlinNow } from './utils.js'
 
@@ -22,17 +23,29 @@ export default function Activity({ person, showToast, onSaved }) {
           />
         </>
       ) : (
-        <div className="tiles">
-          {TILES.map((t) => (
-            <button key={t.id} className="tile" onClick={() => setTile(t)}>
-              <span aria-hidden="true">{t.icon}</span>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <>
+          {person === 'tina' && <Cycle showToast={showToast} />}
+          <div className="tiles">
+            {TILES.map((t) => (
+              <button key={t.id} className="tile" onClick={() => setTile(t)}>
+                <span aria-hidden="true">{t.icon}</span>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </>
   )
+}
+
+function Cycle({ showToast }) {
+  const [cycles, setCycles] = useState([])
+  const refresh = useCallback(async () => {
+    try { setCycles(await loadCycles()) } catch (e) { showToast(`Zyklen laden fehlgeschlagen: ${e.message}`, true) }
+  }, [showToast])
+  useEffect(() => { refresh() }, [refresh])
+  return <CycleBox cycles={cycles} refresh={refresh} showToast={showToast} />
 }
 
 function ActivityForm({ tile, person, onSaved, showToast }) {
