@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  addCycle, deleteCycle, deleteEntry, loadCycles, loadEntries, saveEntries, supabase, updateEntry,
+  addCycle, deleteCycle, loadCycles, saveEntries, supabase,
 } from './db.js'
 import Activity from './Activity.jsx'
 import History from './History.jsx'
-import { KIND_LABEL, entryText } from './activities.js'
+import Overview, { EntryList } from './Overview.jsx'
+import { KIND_LABEL } from './activities.js'
 import { Topbar, useBerlinNow } from './shared.jsx'
 import { DEFAULT_PRESETS, PEOPLE, appendPreset, berlinNow, cycleDay, formatDay } from './utils.js'
 
@@ -23,14 +24,18 @@ function loadLastPerson() {
   return 'tina'
 }
 
+// Die Tagebuch-Ansichten "Tina" und "Pascal" sind vorerst deaktiviert.
+const SHOW_DIARY = false
+
 export default function App() {
-  const [screen, setScreen] = useState(null) // null | 'diary' | 'activity' | 'history'
+  const [screen, setScreen] = useState(null) // null | 'diary' | 'activity' | 'history' | 'overview'
   const [person, setPersonState] = useState(loadLastPerson)
   const setPerson = (p) => {
     setPersonState(p)
     try { localStorage.setItem('tmf-person', p) } catch { /* ignorieren */ }
   }
   const [toast, setToast] = useState(null)
+  const [saved, setSaved] = useState(false)
 
   const showToast = useCallback((msg, error = false) => {
     setToast({ msg, error, id: Date.now() })
@@ -62,9 +67,25 @@ export default function App() {
           <Topbar person={person} onSwitch={setPerson} onHome={() => setScreen(null)} />
           <main className="content">
             {screen === 'diary' && <PersonView key={person} person={person} showToast={showToast} />}
-            {screen === 'activity' && <Activity key={person} person={person} showToast={showToast} />}
+            {screen === 'activity' && (
+              <Activity
+                key={person}
+                person={person}
+                showToast={showToast}
+                onSaved={() => { setScreen('overview'); setSaved(true) }}
+              />
+            )}
+            {screen === 'overview' && <Overview key={person} person={person} showToast={showToast} />}
             {screen === 'history' && <History key={person} person={person} showToast={showToast} />}
           </main>
+        </div>
+      )}
+      {saved && (
+        <div className="overlay" onClick={() => setSaved(false)}>
+          <div className="dialog" role="alertdialog" aria-label="Speichern erfolgreich">
+            <strong>✓ Speichern erfolgreich</strong>
+            <button className="btn" autoFocus onClick={() => setSaved(false)}>OK</button>
+          </div>
         </div>
       )}
       {toast && (
@@ -80,11 +101,15 @@ function Start({ onPerson, onScreen }) {
   return (
     <main className="start">
       <img className="logo" src="./icons/logo.png" alt="TrackMyFood – Track Food & Health" />
-      <p className="muted">Wer bist du – oder für wen trägst du ein?</p>
-      <button className="big-btn tina" onClick={() => onPerson('tina')}>Tina</button>
-      <button className="big-btn pascal" onClick={() => onPerson('pascal')}>Pascal</button>
+      {SHOW_DIARY && (
+        <>
+          <button className="big-btn tina" onClick={() => onPerson('tina')}>Tina</button>
+          <button className="big-btn pascal" onClick={() => onPerson('pascal')}>Pascal</button>
+        </>
+      )}
       <button className="big-btn activity" onClick={() => onScreen('activity')}>Aktivität</button>
       <button className="big-btn history" onClick={() => onScreen('history')}>Verlauf</button>
+      <button className="big-btn overview" onClick={() => onScreen('overview')}>Übersicht</button>
     </main>
   )
 }
@@ -285,106 +310,5 @@ function EntryForm({ kind, person, onSaved, showToast }) {
         {busy ? 'Speichert …' : 'Speichern'}
       </button>
     </form>
-  )
-}
-
-function EntryList({ person, cycles, version, showToast }) {
-  const [entries, setEntries] = useState(null)
-  const [filter, setFilter] = useState('alle')
-  const [editing, setEditing] = useState(null)
-  const starts = cycles.map((c) => c.start_date)
-
-  const load = useCallback(async () => {
-    try { setEntries(await loadEntries(person)) }
-    catch (e) { showToast(`Laden fehlgeschlagen: ${e.message}`, true); setEntries([]) }
-  }, [person, showToast])
-  useEffect(() => { load() }, [load, version])
-
-  if (!entries) return <p className="muted">Lädt …</p>
-
-  const shown = entries.filter((e) =>
-    filter === 'alle' || (filter === 'aktivitaet' ? Boolean(e.choices) : e.kind === filter)
-  )
-  const days = []
-  for (const e of shown) {
-    const last = days[days.length - 1]
-    if (last && last.date === e.entry_date) last.items.push(e)
-    else days.push({ date: e.entry_date, items: [e] })
-  }
-
-  const remove = async (e) => {
-    if (!window.confirm('Eintrag löschen?')) return
-    try { await deleteEntry(e.id); await load(); showToast('Eintrag gelöscht') }
-    catch (err) { showToast(`Löschen fehlgeschlagen: ${err.message}`, true) }
-  }
-
-  const saveEdit = async (e, fields) => {
-    try { await updateEntry(e.id, fields); setEditing(null); await load(); showToast('Änderung gespeichert') }
-    catch (err) { showToast(`Speichern fehlgeschlagen: ${err.message}`, true) }
-  }
-
-  return (
-    <>
-      <div className="filters">
-        {[['alle', 'Alle'], ['essen', 'Essen'], ['beobachtung', 'Beobachtung'], ['aktivitaet', 'Aktivität']].map(([k, label]) => (
-          <button key={k} className={`filter ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {days.length === 0 && <p className="muted">Noch keine Einträge.</p>}
-      {days.map((d) => {
-        const cd = person === 'tina' ? cycleDay(d.date, starts) : null
-        return (
-          <section key={d.date} className="day">
-            <h3>
-              {formatDay(d.date)}
-              {cd && <span className="muted"> · Zyklustag {cd}</span>}
-            </h3>
-            {d.items.map((e) =>
-              editing === e.id ? (
-                <EditRow key={e.id} entry={e} onSave={(f) => saveEdit(e, f)} onCancel={() => setEditing(null)} />
-              ) : (
-                <article key={e.id} className={`item ${e.kind}`}>
-                  <div className="item-head">
-                    <span className="time">{e.entry_time.slice(0, 5)}</span>
-                    <span className={`badge ${e.kind}`}>{KIND_LABEL[e.kind]}</span>
-                    <span className="spacer" />
-                    <button className="text-btn" onClick={() => setEditing(e.id)}>Bearbeiten</button>
-                    <button className="text-btn danger" onClick={() => remove(e)}>Löschen</button>
-                  </div>
-                  <p className="item-text">{entryText(e)}</p>
-                </article>
-              )
-            )}
-          </section>
-        )
-      })}
-    </>
-  )
-}
-
-function EditRow({ entry, onSave, onCancel }) {
-  const [text, setText] = useState(entry.text)
-  const [date, setDate] = useState(entry.entry_date)
-  const [time, setTime] = useState(entry.entry_time.slice(0, 5))
-  return (
-    <div className="item editing">
-      <div className="row">
-        <label className="field grow"><span>Datum</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="field grow"><span>Uhrzeit</span>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-      </div>
-      <label className="field"><span>{entry.choices ? `Notiz zu ${entry.choices.join(', ')}` : 'Text'}</span>
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <div className="row">
-        <button className="btn" disabled={(!entry.choices && !text.trim()) || !date || !time}
-          onClick={() => onSave({ text: text.trim(), entry_date: date, entry_time: time })}>
-          Speichern
-        </button>
-        <button className="text-btn" onClick={onCancel}>Abbrechen</button>
-      </div>
-    </div>
   )
 }

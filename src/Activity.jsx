@@ -4,9 +4,8 @@ import { saveEntries } from './db.js'
 import { useBerlinNow } from './shared.jsx'
 import { PEOPLE, berlinNow } from './utils.js'
 
-export default function Activity({ person, showToast }) {
+export default function Activity({ person, showToast, onSaved }) {
   const [tile, setTile] = useState(null)
-  const [saved, setSaved] = useState(false)
 
   return (
     <>
@@ -19,7 +18,7 @@ export default function Activity({ person, showToast }) {
             tile={tile}
             person={person}
             showToast={showToast}
-            onSaved={() => { setTile(null); setSaved(true) }}
+            onSaved={onSaved}
           />
         </>
       ) : (
@@ -30,14 +29,6 @@ export default function Activity({ person, showToast }) {
               {t.label}
             </button>
           ))}
-        </div>
-      )}
-      {saved && (
-        <div className="overlay" onClick={() => setSaved(false)}>
-          <div className="dialog" role="alertdialog" aria-label="Speichern erfolgreich">
-            <strong>✓ Speichern erfolgreich</strong>
-            <button className="btn" autoFocus onClick={() => setSaved(false)}>OK</button>
-          </div>
         </div>
       )}
     </>

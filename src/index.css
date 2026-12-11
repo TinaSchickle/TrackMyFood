@@ -92,7 +92,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .start { gap: 12px; }
 .logo { width: min(200px, 55vw); }
 .big-btn.tina, .big-btn.pascal { padding: 28px 16px; }
-.big-btn.activity, .big-btn.history { background: var(--card); color: var(--green); border: 2px solid var(--green); padding: 18px 16px; font-size: 1.3rem; }
+.big-btn.activity, .big-btn.history, .big-btn.overview { background: var(--card); color: var(--green); border: 2px solid var(--green); padding: 18px 16px; font-size: 1.3rem; }
 
 /* Aktivität */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
